@@ -19,7 +19,7 @@ namespace Tangled.EditorTools
         private const string SettingsDir = "Assets/Tangled/Settings";
         private const string PipelinePath = SettingsDir + "/Tangled_URP.asset";
         private const string RendererPath = SettingsDir + "/Tangled_URP_Renderer.asset";
-        private const string DoneKey = "Tangled.Bootstrap.v01.Layout2";
+        private static readonly string DoneKey = "Tangled.Bootstrap.Layout" + PlaygroundSceneBuilder.LayoutVersion;
 
         static TangledProjectBootstrap()
         {
