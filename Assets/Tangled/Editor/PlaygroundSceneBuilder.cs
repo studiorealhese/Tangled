@@ -26,7 +26,7 @@ namespace Tangled.EditorTools
         private const string Root = "Assets/Tangled";
         public const string ScenePath = Root + "/Scenes/Playground_v01.unity";
         /// <summary>Bump when the generated layout changes, so the first-open bootstrap rebuilds it.</summary>
-        public const int LayoutVersion = 2;
+        public const int LayoutVersion = 3;
         public const string LayoutVersionFile = Root + "/Scenes/Playground_v01.layout.txt";
         private const string ProfilePath = Root + "/Profiles/Boy_Profile.asset";
         private const string MaterialsDir = Root + "/Materials";
@@ -66,9 +66,15 @@ namespace Tangled.EditorTools
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
             // ---------- Materials (flat placeholder colours) ----------
-            var grass = Mat("Grass", new Color(0.64f, 0.79f, 0.56f));
-            var soil = Mat("Soil", new Color(0.55f, 0.43f, 0.36f));
-            var path = Mat("Path", new Color(0.93f, 0.87f, 0.74f));
+            var outerGrass = Mat("FieldGrass", new Color(0.47f, 0.66f, 0.42f));
+            var grass = Mat("Grass", new Color(0.58f, 0.76f, 0.48f));
+            var path = Mat("Path", new Color(0.9f, 0.82f, 0.66f));
+            var wildflowers = new[]
+            {
+                Mat("Wildflower_Pink", new Color(0.96f, 0.6f, 0.7f)),
+                Mat("Wildflower_Yellow", new Color(0.98f, 0.86f, 0.42f)),
+                Mat("Wildflower_White", new Color(0.97f, 0.96f, 0.92f)),
+            };
             var wood = Mat("Wood", new Color(0.72f, 0.54f, 0.4f));
             var seat = Mat("SwingSeat", new Color(0.97f, 0.76f, 0.42f));
             var blocks = Mat("PlayBlocks", new Color(0.62f, 0.76f, 0.96f));
@@ -94,14 +100,14 @@ namespace Tangled.EditorTools
             var sun = sunGo.AddComponent<Light>();
             sun.type = LightType.Directional;
             sun.color = new Color(1f, 0.95f, 0.88f);
-            sun.intensity = 1.25f;
+            sun.intensity = 1.05f;
             sun.shadows = LightShadows.Soft;
             sun.shadowStrength = 0.6f;
             sunGo.transform.rotation = Quaternion.Euler(52f, 20f, 0f);
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.82f, 0.86f, 0.95f);
-            RenderSettings.ambientEquatorColor = new Color(0.78f, 0.78f, 0.78f);
-            RenderSettings.ambientGroundColor = new Color(0.5f, 0.48f, 0.45f);
+            RenderSettings.ambientSkyColor = new Color(0.6f, 0.66f, 0.76f);
+            RenderSettings.ambientEquatorColor = new Color(0.52f, 0.55f, 0.52f);
+            RenderSettings.ambientGroundColor = new Color(0.36f, 0.34f, 0.3f);
 
             // ---------- Systems ----------
             var systems = new GameObject("GameSystems");
@@ -113,10 +119,12 @@ namespace Tangled.EditorTools
             var frame = world.gameObject.AddComponent<DioramaFrame>();
             Set(frame, "radiusX", RadiusX);
             Set(frame, "radiusZ", RadiusZ);
+            Set(frame, "baseDepth", 0f);
+            Set(frame, "height", 2.2f);
 
-            BuildGround(world, grass, soil, path);
+            BuildGround(world, outerGrass, grass, path);
             BuildBoundary(world);
-            BuildDecor(world, wood, leaves, bush);
+            BuildDecor(world, wood, leaves, bush, wildflowers);
 
             // ---------- Activities ----------
             BuildSwing(world, new Vector2(-4.3f, 1.4f), wood, seat);
@@ -146,6 +154,7 @@ namespace Tangled.EditorTools
             Set(dio, "frame", frame);
             Set(dio, "pitch", CameraPitch);
             Set(dio, "yaw", CameraYaw);
+            Set(dio, "padding", 0.03f);
             dio.Fit();
             Set(player.GetComponent<PlayerCharacter>(), "cameraTransform", camGo.transform);
 
@@ -167,24 +176,22 @@ namespace Tangled.EditorTools
 
         // ------------------------------------------------------------------ world
 
-        private static void BuildGround(Transform world, Material grass, Material soil, Material path)
+        private static void BuildGround(Transform world, Material outer, Material grass, Material path)
         {
             var g = new GameObject("Ground").transform;
             g.SetParent(world, false);
 
-            // Grass top (walkable) with a mesh collider shaped like the ellipse.
-            var top = Prim(PrimitiveType.Cylinder, "Grass", g, At(world, Vector2.zero, -0.1f), new Vector3(RadiusX * 2f, 0.1f, RadiusZ * 2f), grass);
-            top.transform.rotation = world.rotation;
-            Object.DestroyImmediate(top.GetComponent<Collider>());
-            top.AddComponent<MeshCollider>();
+            // Ground reaches far past the screen edges, so the world fills the whole frame at any ratio.
+            var field = Prim(PrimitiveType.Cube, "Field", g, At(world, Vector2.zero, -0.1f), new Vector3(140f, 0.2f, 140f), outer);
+            field.transform.rotation = world.rotation;
 
-            // Soil edge underneath, like the base of a diorama.
-            var baseGo = Prim(PrimitiveType.Cylinder, "SoilBase", g, At(world, Vector2.zero, -0.45f), new Vector3(RadiusX * 2f - 0.1f, 0.26f, RadiusZ * 2f - 0.1f), soil);
-            baseGo.transform.rotation = world.rotation;
-            Object.DestroyImmediate(baseGo.GetComponent<Collider>());
+            // Lighter lawn marking the playable area (visual only; the invisible walls do the limiting).
+            var lawn = Prim(PrimitiveType.Cylinder, "PlayLawn", g, At(world, Vector2.zero, 0.002f), new Vector3(RadiusX * 2f + 0.6f, 0.002f, RadiusZ * 2f + 0.6f), grass);
+            lawn.transform.rotation = world.rotation;
+            Object.DestroyImmediate(lawn.GetComponent<Collider>());
 
             // Soft walking area in the middle.
-            var walk = Prim(PrimitiveType.Cylinder, "WalkingArea", g, At(world, new Vector2(0f, -0.2f), 0.004f), new Vector3(8.4f, 0.004f, 4.4f), path);
+            var walk = Prim(PrimitiveType.Cylinder, "WalkingArea", g, At(world, new Vector2(0f, -0.2f), 0.005f), new Vector3(8.4f, 0.003f, 4.4f), path);
             walk.transform.rotation = world.rotation;
             Object.DestroyImmediate(walk.GetComponent<Collider>());
         }
@@ -216,25 +223,52 @@ namespace Tangled.EditorTools
             }
         }
 
-        private static void BuildDecor(Transform world, Material trunk, Material leaves, Material bush)
+        private static void BuildDecor(Transform world, Material trunk, Material leaves, Material bush, Material[] wildflowers)
         {
             var d = new GameObject("Decor").transform;
             d.SetParent(world, false);
-            // Trees only along the far edge so nothing blocks the view.
+
+            // A few trees just inside the far edge of the play area.
             Tree(world, d, new Vector2(-6.0f, 1.6f), 1.0f, trunk, leaves);
             Tree(world, d, new Vector2(2.0f, 3.6f), 0.85f, trunk, leaves);
             Tree(world, d, new Vector2(6.1f, 1.3f), 0.9f, trunk, leaves);
-            // Low bushes around the rim.
+
+            // Low bushes along the edge so the boundary reads naturally.
             for (int i = 0; i < 22; i++)
             {
                 float a = i * Mathf.PI * 2f / 22f + 0.12f;
                 bool front = Mathf.Sin(a) < -0.2f;
                 if (front && i % 2 == 0) continue; // sparser at the front
                 float s = front ? 0.35f : 0.55f + 0.15f * Mathf.Sin(i * 2.3f);
-                var pos = new Vector2(Mathf.Cos(a) * (RadiusX - 0.2f), Mathf.Sin(a) * (RadiusZ - 0.2f));
-                var b = Prim(PrimitiveType.Sphere, "Bush", d, At(world, pos, s * 0.3f), new Vector3(s * 1.4f, s, s * 1.2f), bush);
-                Object.DestroyImmediate(b.GetComponent<Collider>());
+                var pos = new Vector2(Mathf.Cos(a) * (RadiusX + 0.1f), Mathf.Sin(a) * (RadiusZ + 0.1f));
+                Bush(world, d, pos, s, bush);
             }
+
+            // The park around the playground, filling the rest of the screen.
+            // Tall things only behind or beside the play area, never in front of it.
+            var rng = new System.Random(7);
+            float R(float min, float max) => min + (float)rng.NextDouble() * (max - min);
+            for (int i = 0; i < 420; i++)
+            {
+                var pos = new Vector2(R(-22f, 22f), R(-12f, 16f));
+                float e = (pos.x * pos.x) / (RadiusX * RadiusX) + (pos.y * pos.y) / (RadiusZ * RadiusZ);
+                if (e < 1.35f) continue;                       // keep clear of the playground
+                bool behind = pos.y > 0.5f || Mathf.Abs(pos.x) > RadiusX + 2.5f;
+                double roll = rng.NextDouble();
+                if (behind && roll < 0.16) Tree(world, d, pos, R(0.8f, 1.25f), trunk, leaves);
+                else if (roll < 0.45) Bush(world, d, pos, behind ? R(0.5f, 0.9f) : R(0.25f, 0.4f), bush);
+                else if (roll < 0.62)
+                {
+                    var f = Prim(PrimitiveType.Sphere, "Wildflower", d, At(world, pos, 0.06f), Vector3.one * 0.12f, wildflowers[rng.Next(wildflowers.Length)]);
+                    Object.DestroyImmediate(f.GetComponent<Collider>());
+                }
+            }
+        }
+
+        private static void Bush(Transform world, Transform parent, Vector2 pos, float s, Material mat)
+        {
+            var b = Prim(PrimitiveType.Sphere, "Bush", parent, At(world, pos, s * 0.3f), new Vector3(s * 1.4f, s, s * 1.2f), mat);
+            Object.DestroyImmediate(b.GetComponent<Collider>());
         }
 
         private static void Tree(Transform world, Transform parent, Vector2 pos, float size, Material trunk, Material leaves)
