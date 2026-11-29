@@ -1,3 +1,4 @@
+using System;
 using Tangled.Characters;
 using Tangled.Interaction;
 using Tangled.Progress;
@@ -30,8 +31,11 @@ namespace Tangled.Playground
         [SerializeField] private float motionDuration = 2.5f;
         [SerializeField] private float swingAngle = 35f;
 
+        /// <summary>Raised each time the activity is used (for activity-specific feedback such as drawing marks).</summary>
+        public event Action Used;
+
         public bool IsCoolingDown => Time.time < _readyAt;
-        public override string Prompt => IsCoolingDown ? $"{activityName} (playing...)" : activityName;
+        public override string Prompt => activityName;
 
         private float _readyAt;
         private float _motionStart = -100f;
@@ -61,6 +65,7 @@ namespace Tangled.Playground
             var progress = ProgressTracker.Find();
             if (progress != null) progress.AddProgress(progressPoints, activityName);
 
+            Used?.Invoke();
             FeedbackLog.Post($"{activityName}: the strings loosen a little.");
         }
 

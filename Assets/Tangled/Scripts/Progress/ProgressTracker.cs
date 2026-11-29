@@ -39,7 +39,7 @@ namespace Tangled.Progress
         /// <summary>Finds the tracker in the current scene (cached).</summary>
         public static ProgressTracker Find()
         {
-            if (_cached == null) _cached = FindFirstObjectByType<ProgressTracker>();
+            if (_cached == null) _cached = FindAnyObjectByType<ProgressTracker>();
             return _cached;
         }
     }

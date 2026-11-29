@@ -10,7 +10,7 @@ namespace Tangled.EditorTools
     /// <summary>
     /// Runs automatically when the project is opened. The first time only, it:
     ///   1. creates a URP pipeline asset and assigns it (so URP materials render correctly),
-    ///   2. builds the v0.1 playground scene and opens it.
+    ///   2. builds the v0.1 playground scene and opens it (and rebuilds it when its layout version changes).
     /// After that it does nothing. Re-run manually from the Tangled menu if needed.
     /// </summary>
     [InitializeOnLoad]
@@ -19,7 +19,7 @@ namespace Tangled.EditorTools
         private const string SettingsDir = "Assets/Tangled/Settings";
         private const string PipelinePath = SettingsDir + "/Tangled_URP.asset";
         private const string RendererPath = SettingsDir + "/Tangled_URP_Renderer.asset";
-        private const string DoneKey = "Tangled.Bootstrap.v01.Done";
+        private const string DoneKey = "Tangled.Bootstrap.v01.Layout2";
 
         static TangledProjectBootstrap()
         {
@@ -34,20 +34,15 @@ namespace Tangled.EditorTools
                 return;
             }
 
-            bool sceneExists = File.Exists(PlaygroundSceneBuilder.ScenePath);
-            if (GraphicsSettings.defaultRenderPipeline != null && sceneExists) return;
+            bool pipelineReady = GraphicsSettings.defaultRenderPipeline != null;
+            bool layoutCurrent = PlaygroundSceneBuilder.LayoutIsCurrent();
+            if (pipelineReady && layoutCurrent) return;
             if (SessionState.GetBool(DoneKey, false)) return;
             SessionState.SetBool(DoneKey, true);
 
-            SetupUrp();
-            if (!sceneExists)
-            {
-                PlaygroundSceneBuilder.BuildSilently();
-            }
-            else if (EditorSceneManager.GetActiveScene().path != PlaygroundSceneBuilder.ScenePath)
-            {
-                EditorSceneManager.OpenScene(PlaygroundSceneBuilder.ScenePath);
-            }
+            if (!pipelineReady) SetupUrp();
+            // Build the playground the first time, and rebuild it when the generated layout changes.
+            if (!layoutCurrent) PlaygroundSceneBuilder.BuildSilently();
             Debug.Log("[Tangled] First-time setup finished. Press Play to try the v0.1 playground.");
         }
 
@@ -74,7 +69,7 @@ namespace Tangled.EditorTools
                 pipeline = UniversalRenderPipelineAsset.Create(rendererData);
                 pipeline.supportsHDR = true;
                 pipeline.msaaSampleCount = 4;
-                pipeline.shadowDistance = 40f;
+                pipeline.shadowDistance = 80f;
                 AssetDatabase.CreateAsset(pipeline, PipelinePath);
                 AssetDatabase.SaveAssets();
             }

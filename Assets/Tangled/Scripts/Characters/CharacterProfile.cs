@@ -15,9 +15,9 @@ namespace Tangled.Characters
 
         [Header("Ground movement")]
         [Tooltip("Walking speed in metres per second.")]
-        public float walkSpeed = 2.6f;
+        public float walkSpeed = 2.2f;
         [Tooltip("Running speed in metres per second (while Run is held).")]
-        public float runSpeed = 4.8f;
+        public float runSpeed = 3.9f;
         [Tooltip("Metres per second gained per second (higher = snappier).")]
         public float acceleration = 20f;
         [Tooltip("How fast the character slows down when input is released.")]

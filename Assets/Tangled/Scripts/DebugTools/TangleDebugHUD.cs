@@ -15,7 +15,7 @@ namespace Tangled.DebugTools
     /// </summary>
     public class TangleDebugHUD : MonoBehaviour
     {
-        [SerializeField] private bool show = true;
+        [SerializeField] private bool show = false; // developer overlay, F1 to toggle
         [SerializeField] private PlayerCharacter player;
         [SerializeField] private ProgressFlower flower;
         [SerializeField] private float messageLifetime = 4f;
@@ -32,8 +32,8 @@ namespace Tangled.DebugTools
 
         private void Start()
         {
-            if (player == null) player = FindFirstObjectByType<PlayerCharacter>();
-            if (flower == null) flower = FindFirstObjectByType<ProgressFlower>();
+            if (player == null) player = FindAnyObjectByType<PlayerCharacter>();
+            if (flower == null) flower = FindAnyObjectByType<ProgressFlower>();
             if (player != null)
             {
                 _tangle = player.GetComponent<TangleSystem>();
