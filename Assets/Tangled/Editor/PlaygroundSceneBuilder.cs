@@ -26,7 +26,7 @@ namespace Tangled.EditorTools
         private const string Root = "Assets/Tangled";
         public const string ScenePath = Root + "/Scenes/Playground_v01.unity";
         /// <summary>Bump when the generated layout changes, so the first-open bootstrap rebuilds it.</summary>
-        public const int LayoutVersion = 3;
+        public const int LayoutVersion = 4;
         public const string LayoutVersionFile = Root + "/Scenes/Playground_v01.layout.txt";
         private const string ProfilePath = Root + "/Profiles/Boy_Profile.asset";
         private const string MaterialsDir = Root + "/Materials";
@@ -171,6 +171,7 @@ namespace Tangled.EditorTools
             AssetDatabase.ImportAsset(LayoutVersionFile);
             AddToBuildSettings(ScenePath);
             Selection.activeGameObject = player;
+            GameViewResolution.SetTo1080p();
             Debug.Log($"[Tangled] Built {ScenePath} (layout v{LayoutVersion}). Press Play.");
         }
 

@@ -6,9 +6,12 @@ namespace Tangled.CameraSystem
 {
     /// <summary>
     /// Fixed camera for a miniature world: it never follows the character and never scrolls.
-    /// It keeps a fixed slightly-elevated three-quarter angle (looking from the right) and
-    /// automatically fits the whole DioramaFrame on screen for the current aspect ratio,
-    /// so nothing leaves the frame on 16:9, 21:9, 4:3 or phone landscape ratios.
+    /// It keeps a fixed slightly-elevated three-quarter angle (looking from the right).
+    ///
+    /// Composition is designed for 16:9 (1920x1080): the whole DioramaFrame is fitted to a
+    /// 16:9 frame. On other screens the framing is kept and never stretched: narrower screens
+    /// (4:3, 16:10) reveal a little more ground above and below, wider screens (21:9, phones)
+    /// reveal a little more at the sides. The playable area is identical and always fully visible.
     /// Works in edit mode too, so changes show immediately.
     /// </summary>
     [ExecuteAlways]
@@ -29,6 +32,8 @@ namespace Tangled.CameraSystem
         [Range(10f, 45f)] [SerializeField] private float perspectiveFov = 24f;
 
         [Header("Framing")]
+        [Tooltip("The aspect ratio the composition is designed for (16:9 = 1.7778).")]
+        [SerializeField] private float referenceAspect = 16f / 9f;
         [Tooltip("Empty space around the world, as a fraction of the screen (0.08 = 8%).")]
         [Range(0f, 0.3f)] [SerializeField] private float padding = 0.07f;
         [Tooltip("Extra space at the top for the minimal UI.")]
@@ -81,6 +86,7 @@ namespace Tangled.CameraSystem
             float halfW = (max.x - min.x) * 0.5f;
             float halfH = (max.y - min.y) * 0.5f;
             float aspect = Mathf.Max(0.1f, _camera.aspect);
+            float refAspect = Mathf.Max(0.1f, referenceAspect);
             float scale = 1f + padding * 2f;
 
             // Shift the view down a touch so the world sits slightly below the top-edge UI.
@@ -90,7 +96,10 @@ namespace Tangled.CameraSystem
             if (projection == Projection.Orthographic)
             {
                 _camera.orthographic = true;
-                _camera.orthographicSize = Mathf.Max(halfH, halfW / aspect) * scale;
+                // Size that frames the world in the 16:9 reference, then keep that 16:9 frame fully
+                // visible on the actual screen (expand vertically on narrower screens only).
+                float referenceSize = Mathf.Max(halfH, halfW / refAspect) * scale;
+                _camera.orthographicSize = aspect < refAspect ? referenceSize * refAspect / aspect : referenceSize;
                 float distance = (max.z - min.z) + 20f;
                 Vector3 camPosCam = new Vector3(centreCam.x, centreCam.y, min.z - distance);
                 transform.SetPositionAndRotation(rot * camPosCam, rot);
@@ -102,7 +111,7 @@ namespace Tangled.CameraSystem
                 _camera.orthographic = false;
                 _camera.fieldOfView = perspectiveFov;
                 float tanV = Mathf.Tan(perspectiveFov * 0.5f * Mathf.Deg2Rad) / scale;
-                float tanH = tanV * aspect;
+                float tanH = tanV * Mathf.Min(aspect, refAspect);
                 // Distance from the centre plane so every point fits inside the frustum.
                 float d = 0f;
                 foreach (var p in points)
