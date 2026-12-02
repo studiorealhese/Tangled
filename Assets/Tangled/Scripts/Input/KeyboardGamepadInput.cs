@@ -9,8 +9,8 @@ namespace Tangled.Input
     /// PC input for v0.1: WASD / arrows to move, Shift to run, Space to jump, E to interact.
     /// Gamepad bindings are included for free (left stick, south button, west button, left trigger).
     ///
-    /// Actions are built in code so the prototype needs no extra asset. When the mobile
-    /// controls arrive, add a MobileTouchInput component that also implements ICharacterInput.
+    /// Actions are built in code so the prototype needs no extra asset. If the scene has
+    /// TouchControls (on-screen joystick + jump button), their values are merged in here.
     /// </summary>
     [DisallowMultipleComponent]
     [DefaultExecutionOrder(-100)] // read input before PlayerCharacter ticks abilities
@@ -77,6 +77,7 @@ namespace Tangled.Input
             RunHeld = _run.IsPressed();
             JumpPressed = _jump.WasPressedThisFrame();
             InteractPressed = _interact.WasPressedThisFrame();
+            MergeTouch();
         }
 #else
         // Fallback if "Active Input Handling" is set to the old Input Manager only.
@@ -87,7 +88,18 @@ namespace Tangled.Input
             RunHeld = UnityEngine.Input.GetKey(KeyCode.LeftShift) || UnityEngine.Input.GetKey(KeyCode.RightShift);
             JumpPressed = UnityEngine.Input.GetKeyDown(KeyCode.Space);
             InteractPressed = UnityEngine.Input.GetKeyDown(KeyCode.E);
+            MergeTouch();
         }
 #endif
+
+        /// <summary>Adds the on-screen touch controls (if the scene has them): the stronger stick wins, buttons combine.</summary>
+        private void MergeTouch()
+        {
+            var touch = TouchControls.Current;
+            if (touch == null) return;
+            if (touch.Move.sqrMagnitude > Move.sqrMagnitude) Move = touch.Move;
+            RunHeld |= touch.RunHeld;
+            JumpPressed |= touch.JumpPressed;
+        }
     }
 }

@@ -10,7 +10,8 @@ namespace Tangled.EditorTools
     /// <summary>
     /// Runs automatically when the project is opened. The first time only, it:
     ///   1. creates a URP pipeline asset and assigns it (so URP materials render correctly),
-    ///   2. builds the v0.1 playground scene and opens it (and rebuilds it when its layout version changes).
+    ///   2. builds the v0.1 playground scene (and rebuilds it when its layout version changes),
+    ///   3. builds the Forest_01 scene from its layout JSON and opens it (rebuilt when the JSON changes).
     /// After that it does nothing. Re-run manually from the Tangled menu if needed.
     /// </summary>
     [InitializeOnLoad]
@@ -19,7 +20,7 @@ namespace Tangled.EditorTools
         private const string SettingsDir = "Assets/Tangled/Settings";
         private const string PipelinePath = SettingsDir + "/Tangled_URP.asset";
         private const string RendererPath = SettingsDir + "/Tangled_URP_Renderer.asset";
-        private static readonly string DoneKey = "Tangled.Bootstrap.Layout" + PlaygroundSceneBuilder.LayoutVersion;
+        private static readonly string DoneKey = "Tangled.Bootstrap.Layout" + PlaygroundSceneBuilder.LayoutVersion + ".Forest" + ForestSceneBuilder.BuilderVersion;
 
         static TangledProjectBootstrap()
         {
@@ -36,14 +37,17 @@ namespace Tangled.EditorTools
 
             bool pipelineReady = GraphicsSettings.defaultRenderPipeline != null;
             bool layoutCurrent = PlaygroundSceneBuilder.LayoutIsCurrent();
-            if (pipelineReady && layoutCurrent) return;
+            bool forestCurrent = ForestSceneBuilder.IsCurrent();
+            if (pipelineReady && layoutCurrent && forestCurrent) return;
             if (SessionState.GetBool(DoneKey, false)) return;
             SessionState.SetBool(DoneKey, true);
 
             if (!pipelineReady) SetupUrp();
             // Build the playground the first time, and rebuild it when the generated layout changes.
             if (!layoutCurrent) PlaygroundSceneBuilder.BuildSilently();
-            Debug.Log("[Tangled] First-time setup finished. Press Play to try the v0.1 playground.");
+            // The forest scene is the current focus: build it last so it is the scene left open.
+            if (!forestCurrent || !layoutCurrent) ForestSceneBuilder.BuildSilently();
+            Debug.Log("[Tangled] Setup finished. Forest_01 is open: press Play.");
         }
 
         [MenuItem("Tangled/Setup URP Pipeline")]

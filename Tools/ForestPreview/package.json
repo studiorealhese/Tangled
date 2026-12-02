@@ -1,0 +1,10 @@
+{
+  "name": "tangled-forest-preview",
+  "private": true,
+  "description": "Browser preview of Forest_01_Layout.json (approximates the Unity scene; for camera/composition checks only).",
+  "scripts": {
+    "setup": "python3 ../ForestLayout/forest_textures.py tex",
+    "shot": "node shot.js 1920:1080:forest_16x9.png 1440:1080:forest_4x3.png 1920:1080:forest_16x9_bounds.png:&bounds=1"
+  },
+  "dependencies": { "three": "0.170.0", "playwright": "^1.48.0" }
+}

@@ -1,5 +1,8 @@
 # Tangled — Prototype v0.1
 
+> **New: Forest scene 01** (camera and visual-direction test). See `Assets/Tangled/README_Forest_01.md`.
+> It is built and opened automatically when the project opens.
+
 The first playable test of the boy's basic systems: movement, camera, tangling, one positive
 activity, one setback zone, and a flower that responds to progress. Everything visual is a placeholder.
 

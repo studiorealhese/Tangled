@@ -1,0 +1,135 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Tangled forest preview</title>
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+</head><body>
+<script type="module">
+import * as THREE from 'three';
+// Preview of Forest_01_Layout.json using the same conversions as the Unity builder.
+// Unity space -> three space: z is negated (S). OBJ -> Unity: x is negated (Unity's convention).
+const params = new URLSearchParams(location.search);
+const W = +params.get('w') || 1920, H = +params.get('h') || 1080;
+const showBounds = params.get('bounds') === '1';
+const D2R = Math.PI / 180;
+const layout = await (await fetch('layouts/Forest_01_Layout.json')).json();
+
+function parseMtl(txt) { const m = {}; let cur; for (const l of txt.split('\n')) { const s = l.trim().split(/\s+/); if (s[0] === 'newmtl') cur = m[s[1]] = [1,1,1]; else if (s[0] === 'Kd' && cur) { cur[0]=+s[1];cur[1]=+s[2];cur[2]=+s[3]; } } return m; }
+function parseObj(txt) { // -> { parts: [{name, mat, positions[]}] }
+  const v = [], parts = []; let cur = null, mat = null, name = 'default';
+  for (const l of txt.split('\n')) { const s = l.trim().split(/\s+/);
+    if (s[0] === 'v') v.push([+s[1], +s[2], +s[3]]);
+    else if (s[0] === 'o' || s[0] === 'g') { name = s[1]; cur = null; }
+    else if (s[0] === 'usemtl') { mat = s[1]; cur = null; }
+    else if (s[0] === 'f') { if (!cur) { cur = { name, mat, pos: [] }; parts.push(cur); }
+      const idx = s.slice(1).map(t => { const i = parseInt(t.split('/')[0]); return i < 0 ? v.length + i : i - 1; });
+      for (let k = 1; k + 1 < idx.length; k++) for (const i of [idx[0], idx[k], idx[k+1]]) cur.pos.push(...v[i]); } }
+  return parts;
+}
+const modelCache = {};
+async function loadModel(name) {
+  if (!modelCache[name]) modelCache[name] = (async () => {
+    const [o, m] = await Promise.all([fetch(`models/${name}/${name}.obj`).then(r => r.text()), fetch(`models/${name}/${name}.mtl`).then(r => r.text())]);
+    const mtl = parseMtl(m); const parts = parseObj(o); const byMat = {};
+    for (const p of parts) (byMat[p.mat] ||= []).push(...p.pos);
+    return Object.entries(byMat).map(([mat, pos]) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return { mat, kd: mtl[mat] || [1,0,1], geo: g }; });
+  })();
+  return modelCache[name];
+}
+const texLoader = new THREE.TextureLoader();
+const loadTex = (p, srgb) => new Promise(res => texLoader.load(p, t => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; res(t); }));
+const [groundTex, cookieTex, shaftTex, hazeTex] = await Promise.all([loadTex('tex/Forest_Ground.png', true), loadTex('tex/Forest_CanopyCookie.png'), loadTex('tex/Forest_LightShaft.png'), loadTex('tex/Forest_Haze.png')]);
+cookieTex.wrapS = cookieTex.wrapT = THREE.RepeatWrapping;
+
+// Unity Euler (deg) -> matrix (Ry * Rx * Rz), in Unity space.
+function unityRot(e) { const m = new THREE.Matrix4(), rx = new THREE.Matrix4().makeRotationX(e.x*D2R), ry = new THREE.Matrix4().makeRotationY(e.y*D2R), rz = new THREE.Matrix4().makeRotationZ(e.z*D2R); return m.multiply(ry).multiply(rx).multiply(rz); }
+const S = new THREE.Matrix4().makeScale(1, 1, -1), XF = new THREE.Matrix4().makeScale(-1, 1, 1);
+const U = (x, y, z) => new THREE.Vector3(x, y, -z); // Unity point -> three
+function unityMatrix(pos, rotE, scl, objFlip = true) {
+  const m = new THREE.Matrix4().copy(S).multiply(new THREE.Matrix4().makeTranslation(pos.x, pos.y, pos.z)).multiply(unityRot(rotE)).multiply(new THREE.Matrix4().makeScale(scl.x, scl.y, scl.z));
+  if (objFlip) m.multiply(XF);
+  return m;
+}
+const lit = layout.lighting, col = c => new THREE.Color(c.r, c.g, c.b);
+const unityDir = e => new THREE.Vector3(0, 0, 1).applyMatrix4(unityRot(e)); // forward in Unity space
+const sunFwdU = unityDir(lit.sunEuler);
+const sunRightU = new THREE.Vector3(1, 0, 0).applyMatrix4(unityRot(lit.sunEuler)), sunUpU = new THREE.Vector3(0, 1, 0).applyMatrix4(unityRot(lit.sunEuler));
+
+// Directional light cookie (approximates URP: uv = light-space xy / cookieSize + 0.5, wrapping).
+const cookieUniforms = { uCookie: { value: cookieTex }, uCookieR: { value: new THREE.Vector3(sunRightU.x, sunRightU.y, -sunRightU.z) }, uCookieU: { value: new THREE.Vector3(sunUpU.x, sunUpU.y, -sunUpU.z) }, uCookieSize: { value: lit.cookieSize } };
+function patch(mat) {
+  mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, cookieUniforms);
+    sh.vertexShader = 'varying vec3 vWPos;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = 'varying vec3 vWPos;\nuniform sampler2D uCookie; uniform vec3 uCookieR, uCookieU; uniform float uCookieSize;\n' + sh.fragmentShader.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n directLight.color *= texture2D(uCookie, vec2(dot(vWPos, uCookieR), dot(vWPos, uCookieU)) / uCookieSize + 0.5).r;'); };
+  return mat;
+}
+const hazeC = col(lit.hazeColor);
+const matCache = {};
+function getMat(kd, haze) { const key = kd.join(',') + '|' + haze.toFixed(2);
+  return matCache[key] ||= patch(new THREE.MeshStandardMaterial({ color: new THREE.Color(kd[0], kd[1], kd[2]).multiplyScalar(1 - haze), emissive: hazeC.clone().multiplyScalar(haze * 0.9), roughness: 0.92, metalness: 0, flatShading: true })); }
+
+const scene = new THREE.Scene(); scene.background = col(lit.background);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.0;
+document.body.appendChild(renderer.domElement);
+
+// Ground: 64 x 64 quad, world-mapped texture (same as Unity builder).
+{ const g = new THREE.PlaneGeometry(64, 64); g.rotateX(-Math.PI / 2); // three plane: uv v=1 at -z(three) = +z Unity
+  const m = patch(new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.95 })); const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; scene.add(mesh); }
+
+for (const o of layout.objects) {
+  const parts = await loadModel(o.model);
+  const grp = new THREE.Group(); grp.matrixAutoUpdate = false; grp.matrix.copy(unityMatrix(o.position, o.rotation, o.scale));
+  for (const p of parts) { if (o.parts && p.mat !== o.parts) continue; const kd = p.kd.map(c => c * (o.tint ?? 1)); const mesh = new THREE.Mesh(p.geo, getMat(kd, o.haze || 0)); mesh.castShadow = !['Grass_Clump', 'Flower_Clump'].includes(o.model); mesh.receiveShadow = true; grp.add(mesh); }
+  scene.add(grp);
+}
+// The boy at the spawn point.
+{ const parts = await loadModel('Boy_Placeholder'); const grp = new THREE.Group(); grp.matrixAutoUpdate = false;
+  grp.matrix.copy(unityMatrix(layout.spawn, { x: 0, y: layout.spawnYaw, z: 0 }, { x: layout.characterScale, y: layout.characterScale, z: layout.characterScale }));
+  for (const p of parts) { const mesh = new THREE.Mesh(p.geo, getMat(p.kd, 0)); mesh.castShadow = mesh.receiveShadow = true; grp.add(mesh); } scene.add(grp); }
+
+// Camera: Unity Euler(pitch, yaw, 0), orthographic, fixed.
+const cam = layout.camera, aspect = W / H;
+const camRot = unityRot({ x: cam.pitch, y: cam.yaw, z: 0 });
+const fwdU = new THREE.Vector3(0, 0, 1).applyMatrix4(camRot), upU = new THREE.Vector3(0, 1, 0).applyMatrix4(camRot), rightU = new THREE.Vector3(1, 0, 0).applyMatrix4(camRot);
+const tgt = cam.target, posU = new THREE.Vector3(tgt.x, tgt.y, tgt.z).addScaledVector(fwdU, -cam.distance);
+const size = aspect < cam.referenceAspect ? cam.orthoSize * cam.referenceAspect / aspect : cam.orthoSize;
+const camera = new THREE.OrthographicCamera(-size * aspect, size * aspect, size, -size, 0.3, 120);
+camera.position.copy(U(posU.x, posU.y, posU.z)); camera.up.copy(U(upU.x, upU.y, upU.z)); camera.lookAt(U(tgt.x, tgt.y, tgt.z));
+
+// Lights.
+const sun = new THREE.DirectionalLight(col(lit.sunColor), lit.sunIntensity * Math.PI);
+const sunTarget = U(tgt.x, 0, tgt.z); sun.position.copy(sunTarget).addScaledVector(U(sunFwdU.x, sunFwdU.y, sunFwdU.z), -40); sun.target.position.copy(sunTarget);
+sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 90 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; sun.shadow.radius = 3;
+scene.add(sun, sun.target);
+// Unity trilight approximated by a hemisphere light (sky/ground) plus a little equator fill.
+scene.add(new THREE.HemisphereLight(col(lit.ambientSky), col(lit.ambientGround), Math.PI * 1.0));
+scene.add(new THREE.AmbientLight(col(lit.ambientEquator), Math.PI * 0.35));
+
+// Haze cards (camera-facing, standing on the ground).
+for (const h of layout.hazeCards) {
+  const g = new THREE.PlaneGeometry(h.width, h.height); g.translate(0, h.height / 2, 0);
+  const m = new THREE.MeshBasicMaterial({ color: hazeC, alphaMap: hazeTex, transparent: true, opacity: h.alpha, depthWrite: false, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(g, m); mesh.matrixAutoUpdate = false;
+  // Basis: x = camera right, y = camera up, z = -camera forward (all Unity), then S.
+  const b = new THREE.Matrix4().makeBasis(rightU, upU, fwdU.clone().negate()); b.setPosition(h.position.x, h.position.y, h.position.z);
+  mesh.matrix.copy(S).multiply(b).multiply(new THREE.Matrix4().makeScale(1, 1, 1)); mesh.renderOrder = 10; scene.add(mesh);
+}
+// Light shafts: additive strips along the sun direction, turned toward the camera.
+for (const s of layout.lightShafts) {
+  const axis = sunFwdU.clone().normalize(); const toCam = fwdU.clone().negate(); const n = toCam.addScaledVector(axis, -toCam.dot(axis)).normalize(); const side = new THREE.Vector3().crossVectors(axis, n).normalize();
+  const g = new THREE.PlaneGeometry(s.width, s.length);
+  const m = new THREE.MeshBasicMaterial({ color: col(lit.sunColor).multiplyScalar(s.alpha * 2.2), map: shaftTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(g, m); mesh.matrixAutoUpdate = false;
+  const b = new THREE.Matrix4().makeBasis(side, axis.clone().negate(), n); b.setPosition(s.position.x, s.position.y, s.position.z);
+  mesh.matrix.copy(S).multiply(b); mesh.renderOrder = 11; scene.add(mesh);
+}
+if (showBounds) { const pts = [[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]].map(([a,b]) => U(a*layout.playable.halfWidth, 0.03, b*layout.playable.halfDepth));
+  scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xffee88 }))); }
+
+renderer.render(scene, camera);
+// Vignette, as in the Unity volume (subtle).
+const c2 = document.createElement('canvas'); c2.width = W; c2.height = H; const ctx = c2.getContext('2d'); ctx.drawImage(renderer.domElement, 0, 0);
+const vg = ctx.createRadialGradient(W/2, H/2, H*0.35, W/2, H/2, H*1.05); vg.addColorStop(0, 'rgba(5,20,18,0)'); vg.addColorStop(1, 'rgba(5,20,18,0.45)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+window.__shot = c2.toDataURL('image/png'); window.__ready = true;
+</script></body></html>
