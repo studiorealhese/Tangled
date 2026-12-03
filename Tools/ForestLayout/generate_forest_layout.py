@@ -224,19 +224,20 @@ layout = {
     "spawn": SPAWN, "spawnYaw": 135.0, "characterScale": BOY_SCALE,
     "lighting": {
         "sunEuler": {"x": 38.0, "y": 202.0, "z": 0.0},
-        "sunColor": {"r": 1.0, "g": 0.83, "b": 0.62, "a": 1.0},
-        "sunIntensity": 1.55,
-        "ambientSky": {"r": 0.34, "g": 0.47, "b": 0.47, "a": 1.0},
-        "ambientEquator": {"r": 0.23, "g": 0.33, "b": 0.28, "a": 1.0},
-        "ambientGround": {"r": 0.12, "g": 0.16, "b": 0.11, "a": 1.0},
+        "sunColor": {"r": 1.0, "g": 0.86, "b": 0.66, "a": 1.0},
+        "sunIntensity": 2.1,
+        "ambientSky": {"r": 0.46, "g": 0.59, "b": 0.56, "a": 1.0},
+        "ambientEquator": {"r": 0.31, "g": 0.43, "b": 0.35, "a": 1.0},
+        "ambientGround": {"r": 0.17, "g": 0.22, "b": 0.15, "a": 1.0},
         "hazeColor": {"r": 0.24, "g": 0.37, "b": 0.36, "a": 1.0},
         "background": {"r": 0.13, "g": 0.22, "b": 0.2, "a": 1.0},
         "cookieSize": 26.0,
     },
     "lightShafts": [
-        {"position": {"x": 2.2, "y": 5.0, "z": 7.5}, "width": 3.2, "length": 17.0, "alpha": 0.09},
-        {"position": {"x": 4.6, "y": 5.5, "z": 9.0}, "width": 1.8, "length": 16.0, "alpha": 0.07},
-        {"position": {"x": 0.2, "y": 5.0, "z": 8.5}, "width": 1.4, "length": 15.0, "alpha": 0.05},
+        {"position": {"x": 2.2, "y": 5.0, "z": 7.5}, "width": 3.6, "length": 18.0, "alpha": 0.15},
+        {"position": {"x": 4.6, "y": 5.5, "z": 9.0}, "width": 2.2, "length": 17.0, "alpha": 0.11},
+        {"position": {"x": 0.2, "y": 5.0, "z": 8.5}, "width": 1.8, "length": 16.0, "alpha": 0.09},
+        {"position": {"x": -2.6, "y": 5.5, "z": 8.0}, "width": 2.4, "length": 16.0, "alpha": 0.07},
     ],
     # Camera-facing haze cards standing on the ground behind the clearing (cheap mobile "fog";
     # URP's built-in fog is unreliable with orthographic cameras). Alpha fades to 0 at the ground line.

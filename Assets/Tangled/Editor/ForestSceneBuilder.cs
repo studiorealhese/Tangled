@@ -32,7 +32,7 @@ namespace Tangled.EditorTools
         private const string StampPath = Root + "/Scenes/Forest_01.layout.txt";
         private const string ProfilePath = Root + "/Profiles/Boy_Forest_Profile.asset";
         /// <summary>Bump when the builder itself changes, so open projects rebuild the scene once.</summary>
-        public const int BuilderVersion = 1;
+        public const int BuilderVersion = 2;
 
         private static readonly HashSet<string> NoShadowModels = new HashSet<string> { "Grass_Clump", "Flower_Clump" };
 
@@ -191,12 +191,12 @@ namespace Tangled.EditorTools
             var tone = Add<Tonemapping>();
             tone.mode.Override(TonemappingMode.Neutral);
             var bloom = Add<Bloom>();          // low bloom, only the brightest sun spots
-            bloom.intensity.Override(0.22f);
-            bloom.threshold.Override(1.05f);
+            bloom.intensity.Override(0.35f);
+            bloom.threshold.Override(0.95f);
             bloom.scatter.Override(0.6f);
             bloom.tint.Override(new Color(1f, 0.9f, 0.75f));
             var color = Add<ColorAdjustments>();
-            color.postExposure.Override(0.1f);
+            color.postExposure.Override(0.35f);
             color.contrast.Override(8f);
             color.saturation.Override(-6f);
             var split = Add<SplitToning>();    // cool green/teal shadows, warm highlights, restrained
@@ -204,7 +204,7 @@ namespace Tangled.EditorTools
             split.highlights.Override(new Color(0.58f, 0.52f, 0.44f));
             split.balance.Override(-15f);
             var vignette = Add<Vignette>();
-            vignette.intensity.Override(0.24f);
+            vignette.intensity.Override(0.2f);
             vignette.smoothness.Override(0.45f);
             vignette.color.Override(new Color(0.02f, 0.08f, 0.07f));
             EditorUtility.SetDirty(profile);

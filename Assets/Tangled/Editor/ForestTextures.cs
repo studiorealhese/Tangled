@@ -97,7 +97,7 @@ namespace Tangled.EditorTools
             {
                 double u = (x + 0.5) / CookieRes, v = (y + 0.5) / CookieRes;
                 double n = Fbm(u * 5.0, v * 5.0, 71, 5);
-                float c = (float)(0.28 + 0.72 * Smooth(0.42, 0.60, n));
+                float c = (float)(0.45 + 0.55 * Smooth(0.42, 0.60, n));
                 byte g = (byte)(c * 255 + 0.5f);
                 px[y * CookieRes + x] = new Color32(g, g, g, g);
             }

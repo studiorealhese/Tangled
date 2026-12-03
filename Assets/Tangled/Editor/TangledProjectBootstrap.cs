@@ -38,7 +38,11 @@ namespace Tangled.EditorTools
             bool pipelineReady = GraphicsSettings.defaultRenderPipeline != null;
             bool layoutCurrent = PlaygroundSceneBuilder.LayoutIsCurrent();
             bool forestCurrent = ForestSceneBuilder.IsCurrent();
-            if (pipelineReady && layoutCurrent && forestCurrent) return;
+            if (pipelineReady && layoutCurrent && forestCurrent)
+            {
+                OpenForestIfNothingOpen();
+                return;
+            }
             if (SessionState.GetBool(DoneKey, false)) return;
             SessionState.SetBool(DoneKey, true);
 
@@ -48,6 +52,15 @@ namespace Tangled.EditorTools
             // The forest scene is the current focus: build it last so it is the scene left open.
             if (!forestCurrent || !layoutCurrent) ForestSceneBuilder.BuildSilently();
             Debug.Log("[Tangled] Setup finished. Forest_01 is open: press Play.");
+        }
+
+        /// <summary>If the editor starts on an empty "Untitled" scene, open Forest_01 so the current work is on screen.</summary>
+        private static void OpenForestIfNothingOpen()
+        {
+            var active = EditorSceneManager.GetActiveScene();
+            bool untitled = string.IsNullOrEmpty(active.path) && !active.isDirty;
+            if (untitled && EditorSceneManager.sceneCount == 1 && File.Exists(ForestSceneBuilder.ScenePath))
+                EditorSceneManager.OpenScene(ForestSceneBuilder.ScenePath, OpenSceneMode.Single);
         }
 
         [MenuItem("Tangled/Setup URP Pipeline")]

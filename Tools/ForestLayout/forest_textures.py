@@ -64,7 +64,7 @@ def cookie_value(u, v):
     """Canopy light cookie, 0 (shade) .. 1 (full sun). u, v in 0..1, tiles seamlessly enough at this scale."""
     n = fbm(u * 5.0, v * 5.0, 71, 5)
     holes = smoothstep(0.42, 0.60, n)
-    return 0.28 + 0.72 * holes
+    return 0.45 + 0.55 * holes
 
 def ground_image():
     i = (np.arange(GROUND_RES) + 0.5) / GROUND_RES
