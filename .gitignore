@@ -38,3 +38,6 @@ crashlytics-build.properties
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Captured screenshots
+/[Ss]creenshots/
